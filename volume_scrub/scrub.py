@@ -34,7 +34,9 @@ def readable_ranges(con,volume):
     for b in range(v['blocks']):
         latest=one(con,'SELECT * FROM observations WHERE volume=? AND block=? ORDER BY rowid DESC LIMIT 1',(volume,b))
         repair=one(con,'SELECT * FROM repairs WHERE volume=? AND block=? ORDER BY rowid DESC LIMIT 1',(volume,b))
-        state='readable' if (latest and latest['status']=='healthy' and latest['generation']==v['generation']) or (repair and repair['status']=='verified' and repair['generation']==v['generation']) else 'blocked'
+        coded=one(con,'SELECT 1 AS x FROM coded_repairs WHERE volume=? AND block=? AND generation=? AND status="verified" LIMIT 1',
+                  (volume,b,v['generation']))
+        state='readable' if (latest and latest['status']=='healthy' and latest['generation']==v['generation']) or (repair and repair['status']=='verified' and repair['generation']==v['generation']) or coded else 'blocked'
         if result and result[-1]['status']==state:result[-1]['end']=b+1
         else:result.append({'start':b,'end':b+1,'status':state})
     return result

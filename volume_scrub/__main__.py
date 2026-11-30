@@ -3,7 +3,9 @@ from .store import db,one
 from . import scrub,replica,repair
 
 HANDLERS={'register':scrub.register,'scrub':scrub.inspect,'scan':scrub.scan_batch,'replica':replica.claim,
-          'repair':repair.start,'verify':repair.finish}
+          'repair':repair.start,'verify':repair.finish,
+          'coded-manifest':replica.coded_manifest,'fragment':replica.claim_fragment,
+          'domain':replica.set_domain,'coded-repair':repair.start_coded,'coded-verify':repair.finish_coded}
 def run(path,kind,p):
     with db(path) as con:
         old=one(con,'SELECT * FROM events WHERE id=?',(p['event_id'],))

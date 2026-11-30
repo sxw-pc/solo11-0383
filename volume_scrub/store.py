@@ -19,6 +19,16 @@ CREATE TABLE IF NOT EXISTS preserved_bytes(id TEXT PRIMARY KEY, repair_id TEXT, 
 CREATE TABLE IF NOT EXISTS decisions(id INTEGER PRIMARY KEY, volume TEXT, block INTEGER, kind TEXT,
  outcome TEXT, evidence TEXT);
 CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY, kind TEXT, payload TEXT, result TEXT);
+CREATE TABLE IF NOT EXISTS coded_manifests(volume TEXT, block INTEGER, generation INTEGER,
+ k INTEGER NOT NULL, slice_bytes INTEGER NOT NULL, block_sha256 TEXT NOT NULL,
+ rows TEXT NOT NULL, domains TEXT NOT NULL, PRIMARY KEY(volume,block,generation));
+CREATE TABLE IF NOT EXISTS fragments(id TEXT PRIMARY KEY, volume TEXT, block INTEGER,
+ generation INTEGER, domain TEXT, row_index INTEGER, cost INTEGER, sha256 TEXT,
+ bytes TEXT, readable INTEGER, status TEXT);
+CREATE TABLE IF NOT EXISTS domain_state(volume TEXT, domain TEXT, readable INTEGER,
+ PRIMARY KEY(volume,domain));
+CREATE TABLE IF NOT EXISTS coded_repairs(id TEXT PRIMARY KEY, volume TEXT, block INTEGER,
+ fragments TEXT, protection TEXT, old_checksum TEXT, status TEXT, generation INTEGER);
 '''
 
 @contextmanager
