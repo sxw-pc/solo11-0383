@@ -12,5 +12,8 @@ def claim(con,p):
     return {'status':status}
 
 def source(con,volume,block):
-    candidates=allrows(con,'SELECT * FROM replicas WHERE volume=? AND block=? AND status="healthy" ORDER BY id',(volume,block))
+    current=one(con,'SELECT generation FROM volumes WHERE id=?',(volume,))
+    if not current:return None
+    candidates=allrows(con,'SELECT * FROM replicas WHERE volume=? AND block=? AND generation=? AND status="healthy" ORDER BY id',
+                       (volume,block,current['generation']))
     return candidates[0] if candidates else None

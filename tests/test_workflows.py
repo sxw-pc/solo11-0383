@@ -51,3 +51,10 @@ class ScrubTests(unittest.TestCase):
         self.assertEqual(self.inspect('b',generation=1,event_id='old-gen')['status'],'untrusted')
         self.assertEqual(self.replica(checksum='b',generation=1,event_id='old-rep')['status'],'untrusted')
         self.assertEqual(self.inspect('new-b',generation=2,event_id='new-gen')['status'],'healthy')
+    def test_old_replica_cannot_repair_after_new_baseline(self):
+        self.inspect('bad');self.replica()
+        updated={**self.vol,'event_id':'new-baseline','generation':2,'checksums':['a','new-b','c']}
+        run(self.path,'register',updated)
+        self.inspect('damage-v2',generation=2,event_id='damage-v2')
+        result=run(self.path,'repair',dict(event_id='repair-v2',id='repair-v2',volume='v1',block=1))
+        self.assertEqual(result['reason'],'no_trusted_replica')
