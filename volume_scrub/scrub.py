@@ -1,4 +1,12 @@
 from .store import one,allrows,decide
+from . import diagnosis
+
+# Fault-diagnosis entries: the trusted contract, privileged probes and the
+# evidence-backed isolation state machine live behind the same event ledger.
+def contract(con,p):return diagnosis.register_contract(con,p)
+def probe(con,p):return diagnosis.probe(con,p)
+def diagnose(con,p):return diagnosis.diagnose(con,p)
+def apply_isolation(con,p):return diagnosis.apply_isolation(con,p)
 
 def register(con,p):
     old=one(con,'SELECT * FROM volumes WHERE id=?',(p['id'],))

@@ -19,11 +19,26 @@ CREATE TABLE IF NOT EXISTS preserved_bytes(id TEXT PRIMARY KEY, repair_id TEXT, 
 CREATE TABLE IF NOT EXISTS decisions(id INTEGER PRIMARY KEY, volume TEXT, block INTEGER, kind TEXT,
  outcome TEXT, evidence TEXT);
 CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY, kind TEXT, payload TEXT, result TEXT);
+CREATE TABLE IF NOT EXISTS fault_contracts(id TEXT PRIMARY KEY, volume TEXT, block INTEGER,
+ generation INTEGER, components TEXT, paths TEXT, fault_sets TEXT, probe_budget INTEGER);
+CREATE TABLE IF NOT EXISTS probes(id TEXT PRIMARY KEY, contract TEXT, volume TEXT, block INTEGER,
+ generation INTEGER, path TEXT, result TEXT, explainable INTEGER);
+CREATE TABLE IF NOT EXISTS isolation_state(contract TEXT PRIMARY KEY, volume TEXT, block INTEGER,
+ generation INTEGER, isolated TEXT, reason TEXT, evidence TEXT);
+CREATE TABLE IF NOT EXISTS isolation_events(id TEXT PRIMARY KEY, contract TEXT, isolated TEXT,
+ reason TEXT, evidence TEXT);
 '''
+# Newer ledgers already carry these columns inside SCHEMA; older files need an
+# in-place migration so an existing replica table gains its path record.
+MIGRATIONS=('ALTER TABLE replicas ADD COLUMN path TEXT',)
 
 @contextmanager
 def db(path):
-    con=sqlite3.connect(path);con.row_factory=sqlite3.Row;con.executescript(SCHEMA)
+    con=sqlite3.connect(path);con.row_factory=sqlite3.Row
+    con.executescript(SCHEMA)
+    for stmt in MIGRATIONS:
+        try:con.execute(stmt)
+        except sqlite3.OperationalError:pass
     try: yield con;con.commit()
     except: con.rollback();raise
     finally:con.close()
