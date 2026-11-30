@@ -5,3 +5,6 @@ requires-python = ">=3.11"
 
 [project.scripts]
 volume-scrub = "volume_scrub.__main__:main"
+
+[tool.setuptools]
+packages = ["volume_scrub"]
