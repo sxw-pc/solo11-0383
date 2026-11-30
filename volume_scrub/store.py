@@ -19,6 +19,13 @@ CREATE TABLE IF NOT EXISTS preserved_bytes(id TEXT PRIMARY KEY, repair_id TEXT, 
 CREATE TABLE IF NOT EXISTS decisions(id INTEGER PRIMARY KEY, volume TEXT, block INTEGER, kind TEXT,
  outcome TEXT, evidence TEXT);
 CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY, kind TEXT, payload TEXT, result TEXT);
+CREATE TABLE IF NOT EXISTS repair_policies(id TEXT PRIMARY KEY, volume TEXT, generation INTEGER,
+ budget INTEGER, costs_json TEXT, windows_json TEXT, scenarios_json TEXT, tree_json TEXT,
+ guarantee INTEGER, best INTEGER, state TEXT);
+CREATE TABLE IF NOT EXISTS policy_attempts(policy_id TEXT, seq INTEGER, block INTEGER, cost INTEGER,
+ repair_id TEXT, observed INTEGER NOT NULL DEFAULT 0, outcome TEXT, PRIMARY KEY(policy_id,seq));
+CREATE TABLE IF NOT EXISTS policy_receipts(policy_id TEXT, event_id TEXT, attempt_seq INTEGER,
+ outcome TEXT, PRIMARY KEY(policy_id,event_id));
 '''
 
 @contextmanager

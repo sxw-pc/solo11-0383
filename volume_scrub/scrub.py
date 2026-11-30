@@ -1,4 +1,5 @@
-from .store import one,allrows,decide
+import json
+from .store import one,decide
 
 def register(con,p):
     old=one(con,'SELECT * FROM volumes WHERE id=?',(p['id'],))
@@ -27,17 +28,81 @@ def inspect(con,p):
     decide(con,p['volume'],p['block'],'scrub',status,{'reason':reason,'manifest':expected})
     return {'status':status,'reason':reason}
 
+def block_state(con,volume,block,generation=None):
+    """Current readability of one block, from current-generation evidence only.
+
+    The latest evidence in decision order wins. A new damaged/untrusted scrub
+    re-closes the block even if an older repair was verified, and a verified
+    repair re-opens it even if the last scrub said damaged. Prepared/failed
+    repairs never count as readable.
+    """
+    v=one(con,'SELECT * FROM volumes WHERE id=?',(volume,))
+    if not v:return {'readable':False,'reason':'unknown_volume'}
+    gen=v['generation'] if generation is None else generation
+    scrub=one(con,
+        "SELECT outcome,id FROM decisions WHERE volume=? AND block=? AND kind='scrub' "
+        'ORDER BY id DESC LIMIT 1',(volume,block))
+    finish=one(con,
+        "SELECT outcome,id FROM decisions WHERE volume=? AND block=? AND kind='finish' "
+        'ORDER BY id DESC LIMIT 1',(volume,block))
+    if finish and (not scrub or finish['id']>scrub['id']):
+        if finish['outcome']=='verified':
+            verified=one(con,'SELECT * FROM repairs WHERE volume=? AND block=? '
+                             'AND status="verified" ORDER BY rowid DESC LIMIT 1',(volume,block))
+            if verified and verified['generation']==gen:
+                return {'readable':True,'reason':'repair_verified','generation':gen}
+        return {'readable':False,'reason':finish['outcome'],'generation':gen}
+    obs=one(con,'SELECT * FROM observations WHERE volume=? AND block=? ORDER BY rowid DESC LIMIT 1',
+            (volume,block))
+    if not obs:return {'readable':False,'reason':'no_current_evidence','generation':gen}
+    if obs['generation']!=gen:
+        return {'readable':False,'reason':'stale_generation','generation':gen}
+    if obs['status']=='healthy':
+        return {'readable':True,'reason':'scrub_healthy','generation':gen}
+    if obs['status']=='damaged':
+        return {'readable':False,'reason':'damaged','generation':gen}
+    return {'readable':False,'reason':'untrusted','generation':gen}
+
 def readable_ranges(con,volume):
     v=one(con,'SELECT * FROM volumes WHERE id=?',(volume,))
     if not v:return []
     result=[]
     for b in range(v['blocks']):
-        latest=one(con,'SELECT * FROM observations WHERE volume=? AND block=? ORDER BY rowid DESC LIMIT 1',(volume,b))
-        repair=one(con,'SELECT * FROM repairs WHERE volume=? AND block=? ORDER BY rowid DESC LIMIT 1',(volume,b))
-        state='readable' if (latest and latest['status']=='healthy' and latest['generation']==v['generation']) or (repair and repair['status']=='verified' and repair['generation']==v['generation']) else 'blocked'
+        state='readable' if block_state(con,volume,b,v['generation'])['readable'] else 'blocked'
         if result and result[-1]['status']==state:result[-1]['end']=b+1
         else:result.append({'start':b,'end':b+1,'status':state})
     return result
+
+def _load_windows(con,volume,windows):
+    if windows is not None:
+        return windows
+    pol=one(con,'SELECT windows_json FROM repair_policies WHERE volume=? ORDER BY rowid DESC LIMIT 1',
+            (volume,))
+    if not pol:return []
+    return json.loads(pol['windows_json'])
+
+def window_states(con,volume,windows=None,generation=None):
+    """Service windows: open only while every member block has current-generation
+    valid evidence (healthy scrub or verified repair not superseded by damage)."""
+    v=one(con,'SELECT * FROM volumes WHERE id=?',(volume,))
+    if not v:return {'status':'rejected','reason':'unknown_volume','windows':[]}
+    gen=v['generation'] if generation is None else generation
+    wins=_load_windows(con,volume,windows)
+    out=[]
+    for w in wins:
+        members=[]
+        for b in w['blocks']:
+            st=block_state(con,volume,b,gen)
+            members.append({'block':b,'readable':st['readable'],'reason':st['reason']})
+        open_=all(m['readable'] for m in members)
+        out.append({'id':w['id'],'blocks':list(w['blocks']),'value':w['value'],
+                    'open':open_,'members':members})
+    recovered=sum(w['value'] for w in out if w['open'])
+    return {'status':'ok','volume':volume,'generation':gen,'windows':out,
+            'recovered_value':recovered}
+
+def windows(con,p):
+    return window_states(con,p['volume'],p.get('windows'))
 
 def scan_batch(con,p):
     v=one(con,'SELECT * FROM volumes WHERE id=?',(p['volume'],))

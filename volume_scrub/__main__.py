@@ -2,8 +2,11 @@ import argparse,json
 from .store import db,one
 from . import scrub,replica,repair
 
-HANDLERS={'register':scrub.register,'scrub':scrub.inspect,'scan':scrub.scan_batch,'replica':replica.claim,
-          'repair':repair.start,'verify':repair.finish}
+HANDLERS={'register':scrub.register,'scrub':scrub.inspect,'scan':scrub.scan_batch,
+          'windows':scrub.windows,'replica':replica.claim,
+          'repair':repair.start,'verify':repair.finish,
+          'policy-plan':repair.policy_plan,'policy-next':repair.policy_next,
+          'policy-observe':repair.policy_observe}
 def run(path,kind,p):
     with db(path) as con:
         old=one(con,'SELECT * FROM events WHERE id=?',(p['event_id'],))

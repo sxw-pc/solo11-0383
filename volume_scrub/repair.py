@@ -2,6 +2,18 @@ from .store import one,decide
 from .replica import source
 from .scrub import readable_ranges
 
+def policy_plan(con,p):
+    from .policy import plan
+    return plan(con,p)
+
+def policy_next(con,p):
+    from .policy import next_attempt
+    return next_attempt(con,p)
+
+def policy_observe(con,p):
+    from .policy import observe
+    return observe(con,p)
+
 def start(con,p):
     observation=one(con,'SELECT * FROM observations WHERE volume=? AND block=? ORDER BY rowid DESC LIMIT 1',
                     (p['volume'],p['block']))
